@@ -8,6 +8,8 @@ O servidor e a versão web não têm número de versão: cada push na `main` vai
 
 ## [Não lançado]
 
+## [1.3.4] - 2026-12-03
+
 ### Mudado
 - Ao abrir o app com o servidor desligado, a tela diz "Ligando o servidor…" e que pode levar até um minuto, em vez de só "Conectando…".
 
@@ -380,7 +382,10 @@ do servidor); só as miniaturas em JPEG dependem desta versão.
 ### Adicionado
 - Primeira versão do app para Windows: salas com senha, várias transmissões ao mesmo tempo, volume por transmissão, grade ou destaque, até 1080p e som do PC sem o eco do Discord.
 
-[Não lançado]: https://github.com/kayokalinauskas/ozamigos/compare/v1.3.1...HEAD
+[Não lançado]: https://github.com/kayokalinauskas/ozamigos/compare/v1.3.4...HEAD
+[1.3.4]: https://github.com/kayokalinauskas/ozamigos/compare/v1.3.3...v1.3.4
+[1.3.3]: https://github.com/kayokalinauskas/ozamigos/compare/v1.3.2...v1.3.3
+[1.3.2]: https://github.com/kayokalinauskas/ozamigos/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/kayokalinauskas/ozamigos/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/kayokalinauskas/ozamigos/compare/v1.2.21...v1.3.0
 [1.2.21]: https://github.com/kayokalinauskas/ozamigos/compare/v1.2.20...v1.2.21
