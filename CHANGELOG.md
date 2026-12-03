@@ -8,6 +8,9 @@ O servidor e a versão web não têm número de versão: cada push na `main` vai
 
 ## [Não lançado]
 
+### Mudado
+- Ao abrir o app com o servidor desligado, a tela diz "Ligando o servidor…" e que pode levar até um minuto, em vez de só "Conectando…".
+
 ### Novo
 - **Painel do dono** (só no servidor e na interface, sem versão nova do app): as salas abertas com quem está nelas, o consumo da retransmissão, o banco, os servidores e as contas, em `/painel`. Só a conta do dono vê; para as outras, a página não existe.
 - **Ações no painel:** apagar qualquer servidor, banir e desbanir uma conta, com login recente obrigatório e registro de cada ação. Quem é banido sai das salas na hora e não entra mais com a mesma conta do Google ou do Discord.

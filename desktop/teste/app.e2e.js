@@ -13,7 +13,7 @@ test.afterAll(() => {
   if (process.platform === 'win32' && !atalhoJaExistia) fs.rmSync(ATALHO, { force: true });
 });
 
-// O app pergunta ao servidor antes de abrir a página; sem resposta em 1,5 s, mostra "Conectando…" (inicio.html, com outro
+// O app pergunta ao servidor antes de abrir a página; sem resposta em 1,5 s, mostra "Ligando o servidor…" (inicio.html, com outro
 // h1) e só depois abre a página. No CI, o servidor de teste às vezes demora isso no primeiro pedido.
 const PAGINA_DO_SERVIDOR = 20_000;
 
@@ -88,7 +88,7 @@ test('com o servidor dormindo, explica e conta o tempo, e abre a sala sozinho qu
   const aberto = await abrirApp(endereco);
   try {
     await expect(aberto.janela.locator('#acordando')).toBeVisible({ timeout: 5_000 });
-    await expect(aberto.janela.locator('#acordando')).toContainText('Conectando');
+    await expect(aberto.janela.locator('#acordando')).toContainText('Ligando o servidor');
     expect(await aberto.janela.locator('#formulario').isVisible()).toBe(false);
     await expect.poll(() => aberto.janela.url(), { timeout: 10_000 }).toBe(`${endereco}/`);
     await expect(aberto.janela.getByRole('heading', { name: 'servidor de teste' })).toBeVisible({ timeout: PAGINA_DO_SERVIDOR });

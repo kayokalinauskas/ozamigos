@@ -11,8 +11,9 @@ function mostrarErro(texto) {
 const parametros = new URLSearchParams(location.search);
 mostrarErro(parametros.get('erro'));
 
-// Conectando: o main.js abre esta tela quando o servidor demora a responder (o Render gratuito acordando), e troca
-// pela sala quando ele responde. A tela não explica o porquê: isso fica no GitHub. "Trocar o servidor" para a espera.
+// Ligando o servidor: o main.js abre esta tela quando o servidor demora a responder (o Render gratuito acordando), e
+// troca pela sala quando ele responde. Diz que o servidor está ligando e quanto pode levar (pedido do dono, 03/12/2026),
+// mas não fala em dormir nem em plano gratuito. "Trocar o servidor" para a espera.
 const acordando = parametros.get('acordando');
 if (acordando) {
   const formulario = document.getElementById('formulario');
