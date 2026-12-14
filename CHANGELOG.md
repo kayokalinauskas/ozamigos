@@ -8,6 +8,9 @@ O servidor e a versão web não têm número de versão: cada push na `main` vai
 
 ## [Não lançado]
 
+### Corrigido
+- Num navegador com mais de 10 idiomas na lista de preferidos, todas as páginas davam erro, até o link de um convite.
+
 ## [1.3.4] - 2026-12-03
 
 ### Mudado

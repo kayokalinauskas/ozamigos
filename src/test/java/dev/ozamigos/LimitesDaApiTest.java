@@ -47,6 +47,16 @@ class LimitesDaApiTest {
         assertThat(parada.fechou).isTrue();
     }
 
+    @Test
+    void oNavegadorComMuitosIdiomasAbreAsPaginas() throws Exception {
+        // 13/12/2026: um navegador com mais de 10 idiomas na lista recebia erro 500 em todo pedido (o do convite, no caso).
+        String idiomas = String.join(",", java.util.Collections.nCopies(30, "pt-BR;q=0.9"));
+        HttpResponse<String> resposta = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/api/eu"))
+                .header("CF-Connecting-IP", "198.51.100.33").header("Accept-Language", idiomas).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(resposta.statusCode()).isEqualTo(200);
+    }
+
     private HttpResponse<String> eu(String endereco) throws Exception {
         return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/api/eu"))
                 .header("CF-Connecting-IP", endereco).build(), HttpResponse.BodyHandlers.ofString());
