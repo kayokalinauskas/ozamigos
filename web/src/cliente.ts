@@ -204,7 +204,7 @@ class Cliente {
   private readonly sinalizacao = new Sinalizacao({
     aoAbrir: () => this.enviar(this.pedidoDeEntrada()),
     aoReceber: (msg) => this.tratar(msg),
-    aoFechar: () => this.conexaoFechou(),
+    aoFechar: (codigo) => this.conexaoFechou(codigo),
   });
   private readonly conexoes = new Map<string, Conexao>();
   private recusado = false;
@@ -294,7 +294,7 @@ class Cliente {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible' || this.estado.fase !== 'sala') return;
       if (this.estado.conexaoPerdida) this.reconectar();
-      else if (this.sinalizacao.silencio() > 35_000) this.perderConexao(); // o pong chega a cada 30 s: está muda
+      else if (this.sinalizacao.silencio() > 35_000) this.perderConexao('a página voltou e o servidor estava mudo havia mais de 35 s'); // o pong chega a cada 30 s: está muda
     });
     setInterval(() => void this.medir(), 1000);
     voz.ligar({
@@ -449,10 +449,11 @@ class Cliente {
     this.sinalizacao.conectar();
   }
 
-  private conexaoFechou() {
+  private conexaoFechou(codigo: number) {
     if (this.recusado) return;
     if (this.estado.fase === 'sala') {
-      this.perderConexao();
+      // 1006: caiu sem aviso (a internet, o PC suspenso); 1001 ou 1012: o servidor reiniciando.
+      this.perderConexao(`a conexão fechou (código ${codigo})`);
     } else {
       this.mudar({ fase: 'entrada', erro: 'Não foi possível conectar. Confira a internet e tente de novo em instantes.' });
     }
@@ -464,9 +465,9 @@ class Cliente {
    * Caiu a conexão com o servidor. As transmissões já abertas continuam (o vídeo não passa por ele),
    * e o cliente tenta voltar sozinho. Ao voltar, refaz as conexões e retoma o que estava assistindo.
    */
-  private perderConexao() {
+  private perderConexao(motivo = `o servidor ficou mudo por mais de ${SILENCIO_MAXIMO / 1000} s`) {
     if (!this.estado.conexaoPerdida) {
-      this.registrar('caiu a conexão com o servidor');
+      this.registrar(`caiu a conexão com o servidor: ${motivo}`);
       this.sinalizacao.zerarEsperas();
       this.mudar({ conexaoPerdida: true });
     }

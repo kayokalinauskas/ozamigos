@@ -56,6 +56,14 @@ public class SinalizacaoHandler extends TextWebSocketHandler {
      */
     static final int CONEXOES_POR_ENDERECO = 20;
     static final long SEM_SALA_NO_MAXIMO_MS = 10_000;
+    /**
+     * Atributos da conexão para o log da saída (pedido do dono, 14/12/2026: "conseguir debugar tudo"): quando ela abriu,
+     * por que o servidor a fechou (quando foi ele) e o erro de rede que a derrubou (só o tipo do erro: a mensagem pode
+     * trazer o endereço, que não vai para o log).
+     */
+    private static final String ABERTA_EM = "aberta-em";
+    private static final String FECHADA_PORQUE = "fechada-porque";
+    private static final String ERRO_DE_REDE = "erro-de-rede";
 
     private final Salas salas;
     private final JsonMapper json;
@@ -97,6 +105,7 @@ public class SinalizacaoHandler extends TextWebSocketHandler {
         Map<String, Object> atributos = sessao.getAttributes();
         atributos.put("id", UUID.randomUUID().toString().substring(0, 8));
         atributos.put("ficha", UUID.randomUUID().toString());
+        atributos.put(ABERTA_EM, System.nanoTime());
         // Envios de threads diferentes na mesma sessão precisam ser em fila.
         atributos.put("segura", new ConcurrentWebSocketSessionDecorator(sessao, 5_000, 512 * 1024));
         String endereco = Enderecos.de(sessao.getHandshakeHeaders(), sessao.getRemoteAddress());
@@ -219,7 +228,7 @@ public class SinalizacaoHandler extends TextWebSocketHandler {
         String anterior = salas.donoDaFicha(codigo, fichaAnterior);
         if (anterior != null) {
             WebSocketSession antiga = salas.sessao(codigo, anterior);
-            retirar(codigo, anterior);
+            retirar(codigo, anterior, "trocada pela reconexão da mesma página", antiga);
             fecharSemErro(antiga);
         }
         String ficha = (String) sessao.getAttributes().get("ficha");
@@ -230,7 +239,10 @@ public class SinalizacaoHandler extends TextWebSocketHandler {
             return;
         }
         sessao.getAttributes().put("sala", codigo);
-        log.info("{} ({}) entrou num servidor", id, nome); // o nome do servidor é escolhido pelas pessoas: não vai para o log
+        // o nome do servidor é escolhido pelas pessoas: não vai para o log
+        log.info("{} ({}) entrou num servidor{}", id, nome,
+                anterior != null ? " (voltou de uma queda; a conexão antiga ainda estava aberta)"
+                        : fichaAnterior != null && !fichaAnterior.isBlank() ? " (voltou de uma queda)" : "");
 
         ObjectNode boasVindas = json.createObjectNode()
                 .put("tipo", "bem-vindo")
@@ -307,6 +319,7 @@ public class SinalizacaoHandler extends TextWebSocketHandler {
             tiradosEm.put(servidor + "|" + (conta == null ? "*" : conta), agora);
             for (WebSocketSession pessoa : salas.daConta(Servidores.sala(servidor), conta == null ? null : conta.toString())) {
                 enviar(pessoa, aviso);
+                pessoa.getAttributes().put(FECHADA_PORQUE, "tirada pelo servidor: " + motivo);
                 try {
                     pessoa.close(CloseStatus.POLICY_VIOLATION);
                 } catch (IOException | RuntimeException e) {
@@ -564,12 +577,47 @@ public class SinalizacaoHandler extends TextWebSocketHandler {
         }
         retransmissao.saiu(id);
         if (sala != null) {
-            retirar(sala, id);
+            Map<String, Object> atributos = sessao.getAttributes();
+            retirar(sala, id, comoFechou(status, (String) atributos.get(FECHADA_PORQUE), (String) atributos.get(ERRO_DE_REDE)),
+                    sessao);
         }
     }
 
+    @Override
+    public void handleTransportError(WebSocketSession sessao, Throwable erro) {
+        sessao.getAttributes().putIfAbsent(ERRO_DE_REDE, erro.getClass().getSimpleName());
+    }
+
+    /**
+     * Como a conexão fechou, em palavras, para o log. Os códigos 4001 e 4002 são da página ({@code FECHAMENTO} em
+     * sinalizacao.ts); 1006 é a conexão que sumiu sem aviso (a internet caiu, o PC suspendeu, o roteador a cortou).
+     */
+    static String comoFechou(CloseStatus status, String fechadaPorque, String erroDeRede) {
+        String como = fechadaPorque != null ? fechadaPorque : switch (status.getCode()) {
+            case 1000 -> "a página saiu da sala";
+            case 1001 -> "a página fechou ou recarregou";
+            case 1006 -> "caiu sem aviso (internet, PC suspenso ou rede)";
+            case 1009 -> "mensagem grande demais";
+            case 1011 -> "erro no servidor";
+            case 4001 -> "a página desistiu: não ouvia o servidor havia muito tempo";
+            case 4002 -> "a página abriu outra conexão no lugar";
+            case 4500 -> "lenta demais para receber";
+            default -> "outro motivo";
+        };
+        return como + " (código " + status.getCode() + (erroDeRede != null ? ", " + erroDeRede : "") + ")";
+    }
+
+    /** Quanto tempo a conexão ficou aberta, para o log ("2 h 05 min", "12 min 03 s", "40 s"). */
+    static String duracao(long nanos) {
+        long s = Math.max(0, nanos / 1_000_000_000L);
+        if (s >= 3600) {
+            return String.format("%d h %02d min", s / 3600, s % 3600 / 60);
+        }
+        return s >= 60 ? String.format("%d min %02d s", s / 60, s % 60) : s + " s";
+    }
+
     /** Tira a pessoa da sala e avisa quem ficou. Se ela já tinha saído, não faz nada. */
-    private void retirar(String sala, String id) throws IOException {
+    private void retirar(String sala, String id, String como, WebSocketSession sessao) throws IOException {
         // O nome vai para o log junto com o id (pedido do dono, 26/10/2026; a política de privacidade fala dele). Já
         // limpo por nomeLimpo: sem quebras de linha nem caracteres de controle, ninguém escreve linhas falsas no log.
         String nome = salas.nome(sala, id);
@@ -577,7 +625,9 @@ public class SinalizacaoHandler extends TextWebSocketHandler {
         if (saida == null) {
             return;
         }
-        log.info("{} ({}) saiu de um servidor", id, nome);
+        Object abertaEm = sessao == null ? null : sessao.getAttributes().get(ABERTA_EM);
+        log.info("{} ({}) saiu de um servidor: {}{}", id, nome, como,
+                abertaEm instanceof Long inicio ? ", depois de " + duracao(System.nanoTime() - inicio) : "");
         ObjectNode saiu = json.createObjectNode().put("tipo", "saiu").put("id", id);
         for (WebSocketSession restante : saida.restantes()) {
             enviar(restante, saiu);
@@ -639,7 +689,10 @@ public class SinalizacaoHandler extends TextWebSocketHandler {
         }
         try {
             destino.sendMessage(new TextMessage(json.writeValueAsString(msg)));
-        } catch (IOException | IllegalStateException | SessionLimitExceededException e) {
+        } catch (SessionLimitExceededException e) {
+            // O decorador já fechou a conexão: a página não recebia rápido o bastante (a rede dela engasgou).
+            destino.getAttributes().putIfAbsent(FECHADA_PORQUE, "lenta demais para receber");
+        } catch (IOException | IllegalStateException e) {
             log.debug("não deu para enviar para uma conexão que fechou: {}", e.getMessage());
         }
     }

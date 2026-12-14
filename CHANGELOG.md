@@ -8,6 +8,9 @@ O servidor e a versão web não têm número de versão: cada push na `main` vai
 
 ## [Não lançado]
 
+### Mudado
+- O registro do servidor diz como cada pessoa saiu da sala (a internet caiu, fechou o app, foi tirada) e quanto tempo ficou, para achar a causa de quedas.
+
 ### Corrigido
 - Num navegador com mais de 10 idiomas na lista de preferidos, todas as páginas davam erro, até o link de um convite.
 
