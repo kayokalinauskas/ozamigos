@@ -180,6 +180,7 @@ java -jar target\ozamigos-share-0.0.1-SNAPSHOT.jar --spring.web.resources.static
   - esperas de 1, 2, 5 e depois 10 s, para sempre; o evento `online` força uma tentativa;
   - o `bem-vindo` traz uma `ficha` secreta; na reconexão, o servidor (`Salas.donoDaFicha`) tira a conexão antiga da sala;
   - **o id muda na reconexão**: quem volta é reconhecido **pela conta** (`saidas`, 2 min). `voltei` refaz as conexões, reenvia `comecei` e volta a assistir;
+  - **a saída dos outros só é anunciada depois de 5 s** (`ANUNCIAR_SAIDA_DEPOIS`; 14/12/2026): quem cai e volta antes disso não faz som nem aviso de saída, e a transmissão que volta em até 15 s (`VOLTA_RECENTE`) não toca "ao vivo" nem notifica. Só o relatório registra. O e2e "quem cai e volta em segundos..." confere;
   - as conexões WebRTC abertas continuam durante a queda;
   - recusado ao reconectar, ou tirado da sala (`sala-cheia`, `expulso`, `servidor-apagado`, `fora-do-servidor`): volta para a página do servidor com o motivo.
 - **Entrada** (`Entrada.tsx`): sem conta, só o login; com conta, "Seus servidores" e criar um. **Não entra sozinha em sala nenhuma**: o app abre na lista, como o Discord (pedido do dono, 28/10/2026). O cliente apaga uma vez o que as salas com senha guardavam (`esquecerOQueSaiu`: senhas, último lugar). **No celular, o cartão da entrada não cresce até o texto mais largo** (`grid-template-columns: minmax(0, 1fr)` em `.entrada`).
