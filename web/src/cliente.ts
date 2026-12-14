@@ -655,7 +655,9 @@ class Cliente {
       }
       case 'saiu': {
         const nomeQueSaiu = this.nomeDe(msg.id);
-        this.lembrarSaida(this.chaveDe(msg.id), e.assistindo.includes(msg.id));
+        // A chave sai da lista de pessoas: calculada antes de a pessoa sair dela (depois, viraria a do id, não a da conta).
+        const chaveDeQuemSaiu = this.chaveDe(msg.id);
+        this.lembrarSaida(chaveDeQuemSaiu, e.assistindo.includes(msg.id));
         this.fecharConexao('envio', msg.id);
         this.fecharConexao('recebimento', msg.id);
         voz.pessoaSaiu(msg.id);
@@ -667,7 +669,6 @@ class Cliente {
           assistindo: e.assistindo.filter((id) => id !== msg.id),
           plateias,
         });
-        const chaveDeQuemSaiu = this.chaveDe(msg.id);
         clearTimeout(this.saidasPorAnunciar.get(chaveDeQuemSaiu));
         this.saidasPorAnunciar.set(
           chaveDeQuemSaiu,
