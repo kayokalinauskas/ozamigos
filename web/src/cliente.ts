@@ -148,6 +148,12 @@ const chave = (canal: Canal, id: string) => `${canal}:${id}`;
 const SILENCIO_MAXIMO = 70_000;
 // Quem volta dentro desse tempo com o mesmo nome é tratado como a mesma pessoa reconectando.
 const JANELA_DE_VOLTA = 120_000;
+// A saída só é anunciada (som e aviso) depois disso: quem caiu e voltou antes não "sai" nem "entra" para os outros.
+// Uma queda curta volta em 1 a 3 s (a primeira espera da reconexão é 1 s); antes, cada piscada tocava o som de saída,
+// o de "ao vivo" e a notificação de transmissão (14/12/2026).
+const ANUNCIAR_SAIDA_DEPOIS = 5_000;
+// Quem voltou de uma queda há menos que isso e retoma a transmissão não faz som nem notificação.
+const VOLTA_RECENTE = 15_000;
 // Conexão de vídeo "desconectada" por mais que isso é refeita (antes ficava congelada até desistir).
 const ESPERA_DESCONECTADO = 2_000;
 // Cada pessoa nova começa recebendo com metade do bitrate da qualidade, e o resto vem depois desse tempo. O codificador
@@ -211,6 +217,9 @@ class Cliente {
   private ficha = ''; // dada pelo servidor; na reconexão, prova que somos a mesma pessoa
   // Quem saiu (chaveDe: a conta) -> quando, e se eu assistia. Quem volta ganha outro id.
   private readonly saidas = new Map<string, { momento: number; assistia: boolean }>();
+  // Saídas que ainda não foram anunciadas (chaveDe -> o anúncio agendado), e quem voltou de uma queda (chaveDe -> quando).
+  private readonly saidasPorAnunciar = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly voltas = new Map<string, number>();
   /** A conexão nova é da conta que mudou (renovarConexao), e não de uma queda: sem o aviso de "restabelecida". */
   private renovando = false;
   private proximoAviso = 1;
@@ -627,7 +636,16 @@ class Cliente {
         const chaveDeQuemEntrou = this.chaveDe(msg.id);
         const saida = this.saidaRecente(chaveDeQuemEntrou);
         if (saida) {
-          this.avisar(`${msg.nome} reconectou`); // caiu e voltou: sem som nem notificação
+          // Caiu e voltou: sem som nem notificação. Se a saída nem foi anunciada, sem aviso também (só no relatório).
+          const anuncio = this.saidasPorAnunciar.get(chaveDeQuemEntrou);
+          if (anuncio) {
+            clearTimeout(anuncio);
+            this.saidasPorAnunciar.delete(chaveDeQuemEntrou);
+            this.registrar(`${msg.nome} reconectou`);
+          } else {
+            this.avisar(`${msg.nome} reconectou`);
+          }
+          this.voltas.set(chaveDeQuemEntrou, Date.now());
           if (!saida.assistia) this.saidas.delete(chaveDeQuemEntrou);
           break;
         }
@@ -638,7 +656,9 @@ class Cliente {
       }
       case 'saiu': {
         const nomeQueSaiu = this.nomeDe(msg.id);
-        this.lembrarSaida(this.chaveDe(msg.id), e.assistindo.includes(msg.id));
+        // A chave sai da lista de pessoas: calculada antes de a pessoa sair dela (depois, viraria a do id, não a da conta).
+        const chaveDeQuemSaiu = this.chaveDe(msg.id);
+        this.lembrarSaida(chaveDeQuemSaiu, e.assistindo.includes(msg.id));
         this.fecharConexao('envio', msg.id);
         this.fecharConexao('recebimento', msg.id);
         voz.pessoaSaiu(msg.id);
@@ -650,8 +670,15 @@ class Cliente {
           assistindo: e.assistindo.filter((id) => id !== msg.id),
           plateias,
         });
-        this.avisar(`${nomeQueSaiu} saiu da sala`);
-        tocar('saiu');
+        clearTimeout(this.saidasPorAnunciar.get(chaveDeQuemSaiu));
+        this.saidasPorAnunciar.set(
+          chaveDeQuemSaiu,
+          setTimeout(() => {
+            this.saidasPorAnunciar.delete(chaveDeQuemSaiu);
+            this.avisar(`${nomeQueSaiu} saiu da sala`);
+            tocar('saiu');
+          }, ANUNCIAR_SAIDA_DEPOIS),
+        );
         break;
       }
       case 'pode-compartilhar':
@@ -667,6 +694,15 @@ class Cliente {
           plateias: { ...e.plateias, [msg.id]: [] },
         });
         const nomeDeQuem = this.nomeDe(msg.id);
+        const chaveDeQuem = this.chaveDe(msg.id);
+        const voltou = this.voltas.get(chaveDeQuem);
+        this.voltas.delete(chaveDeQuem);
+        if (voltou && Date.now() - voltou < VOLTA_RECENTE) {
+          // Caiu e voltou transmitindo: é a mesma transmissão, sem som, aviso nem notificação.
+          if (this.voltandoQuemEuAssistia(msg.id)) this.assistir(msg.id);
+          this.registrar(`${nomeDeQuem} voltou a transmitir depois de reconectar`);
+          break;
+        }
         tocar('aoVivo');
         if (e.assistindo.includes(msg.id)) {
           // Eu já assistia essa pessoa antes de ela parar: volto a assistir sozinho.

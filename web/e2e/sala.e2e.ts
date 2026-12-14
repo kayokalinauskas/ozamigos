@@ -229,6 +229,43 @@ test('a voz chega, o microfone desligado silencia e quem sai some da sala', asyn
   await expect(beto.getByLabel('Sala e pessoas')).not.toContainText('Ana');
 });
 
+test('quem cai e volta em segundos não "sai" para os amigos: sem aviso nem som de saída', async ({ browser }) => {
+  // 14/12/2026: cada piscada da conexão de alguém tocava o som de saída e mostrava "saiu da sala" para todos.
+  const guardarConexoes = () => {
+    const abertas: WebSocket[] = [];
+    (window as unknown as { __sinais: WebSocket[] }).__sinais = abertas;
+    const Original = WebSocket;
+    window.WebSocket = class extends Original {
+      constructor(...argumentos: ConstructorParameters<typeof WebSocket>) {
+        super(...argumentos);
+        abertas.push(this);
+      }
+    };
+  };
+  const sala = novaSala();
+  const ana = await entrarNaSala(browser, sala, 'Ana', {}, guardarConexoes);
+  const beto = await entrarNaSala(browser, sala, 'Beto');
+  await expect(beto.getByLabel('Sala e pessoas')).toContainText('Ana');
+  // Anota todo aviso que aparecer no Beto: cada um some sozinho em 5 s, e conferir só no fim deixaria passar um que já sumiu.
+  await beto.evaluate(() => {
+    const vistos: string[] = [];
+    (window as unknown as { __avisosVistos: string[] }).__avisosVistos = vistos;
+    new MutationObserver(() => {
+      const texto = document.querySelector('.avisos')?.textContent ?? '';
+      if (texto) vistos.push(texto);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+
+  // A conexão da Ana com o servidor cai; a página dela reconecta sozinha.
+  await ana.evaluate(() => (window as unknown as { __sinais: WebSocket[] }).__sinais.at(-1)!.close());
+  await expect.poll(() => ana.evaluate(() => (window as unknown as { __sinais: WebSocket[] }).__sinais.length)).toBeGreaterThan(1);
+  await expect(beto.getByLabel('Sala e pessoas')).toContainText('Ana', { timeout: 15_000 });
+  await beto.waitForTimeout(7_000); // passa da espera do anúncio da saída
+  const vistos = (await beto.evaluate(() => (window as unknown as { __avisosVistos: string[] }).__avisosVistos)).join('\n');
+  expect(vistos).not.toContain('saiu da sala');
+  expect(vistos).not.toContain('reconectou');
+});
+
 test('a voz que fica parada em "conectando" (a ligação se perdeu) é refeita sozinha', async ({ browser }) => {
   const sala = novaSala();
   const ana = await entrarNaSala(browser, sala, 'Ana');
