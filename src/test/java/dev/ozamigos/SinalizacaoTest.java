@@ -342,6 +342,19 @@ class SinalizacaoTest extends ComBanco {
         assertThat(SinalizacaoHandler.nomeLimpo("😀".repeat(21))).isEqualTo("😀".repeat(20));
     }
 
+    @Test
+    void oLogDaSaidaDizComoAConexaoFechouEQuantoDurou() {
+        // 14/12/2026: o log só dizia "saiu", e uma queda da internet parecia igual a fechar o app.
+        assertThat(SinalizacaoHandler.comoFechou(new CloseStatus(1006), null, "EOFException"))
+                .isEqualTo("caiu sem aviso (internet, PC suspenso ou rede) (código 1006, EOFException)");
+        assertThat(SinalizacaoHandler.comoFechou(new CloseStatus(4001), null, null)).startsWith("a página desistiu");
+        assertThat(SinalizacaoHandler.comoFechou(CloseStatus.POLICY_VIOLATION, "tirada pelo servidor: expulso", null))
+                .isEqualTo("tirada pelo servidor: expulso (código 1008)");
+        assertThat(SinalizacaoHandler.duracao(40_000_000_000L)).isEqualTo("40 s");
+        assertThat(SinalizacaoHandler.duracao(723_000_000_000L)).isEqualTo("12 min 03 s");
+        assertThat(SinalizacaoHandler.duracao(7_500_000_000_000L)).isEqualTo("2 h 05 min");
+    }
+
     /** Uma conta nova, membro do servidor, já na sala dele. */
     private Cliente entrar(String servidor, String nome) throws Exception {
         Cliente c = conectar(membro(nome, servidor));
